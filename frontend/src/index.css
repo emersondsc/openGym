@@ -1531,8 +1531,9 @@ body.resting:has(.wnav) #app{padding-bottom:calc(294px + var(--sab))}
 .excfg-setgrid{display:grid;grid-template-columns:1fr 1.25fr .9fr;gap:8px;align-items:end}
 .excfg-setcard .stp{background:var(--surface);height:40px}
 .excfg-setgrid .stp button{width:28px;height:40px}
-.excfg-setcard .stp.effcell{justify-content:center;font-size:14px;font-weight:600;color:var(--label);border:0;cursor:pointer}
-.excfg-setcard .stp.effcell.prep-off{background:color-mix(in srgb,var(--surface) 45%,transparent);color:var(--label-3);cursor:default;pointer-events:none}
+.excfg-setcard .stp.effcell{justify-content:center;gap:4px;padding:0 6px;font-size:14px;font-weight:600;color:var(--label);border:var(--hair) solid var(--sep);cursor:pointer}
+.excfg-setcard .stp.effcell.empty{font-size:12px;font-weight:500;color:var(--label-2)}
+.excfg-setcard .stp.effcell.prep-off{background:color-mix(in srgb,var(--surface) 45%,transparent);color:var(--label-3);border-color:transparent;cursor:default;pointer-events:none}
 .excfg-quick-roles{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .excfg-goal-btn{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--surface);color:var(--label-2);border:var(--hair) solid var(--sep);cursor:pointer}
 .excfg-goal-btn.on{background:var(--acc-soft);color:var(--acc);border-color:var(--acc-line)}

@@ -66,6 +66,8 @@ describe('ExConfig e AddToRoutine com setTargets (PAP, Aquecimento, etc.)', () =
     expect(html).toContain('+ Back-off')
     expect(html).toContain('Mover para cima')
     expect(html).toContain('Mover para baixo')
+    expect(html).toContain('Reps por lado')
+    expect(html).toContain('RIR alvo')
     expect(html).toContain('Unidade de peso')
   })
 

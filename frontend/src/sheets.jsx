@@ -898,13 +898,13 @@ export function ExConfig({ ex, existing, onSave, onDelete, close, routine, routi
                   <div className="stp"><span className="val"><NumberField decimal value={r.weight ?? 0}
                     onChange={v => updateRow(i, { weight: Math.max(0, v || 0) })} /></span></div>
                 </div>
-                <RepsInput value={r.reps ?? 10} perSide={false} onChange={v => updateRow(i, { reps: v })} />
+                <RepsInput value={r.reps ?? 10} perSide={perSide} onChange={v => updateRow(i, { reps: v })} />
                 <div>
                   <span className="muted small" style={{ display: 'block', marginBottom: 2 }}>{t('Target RIR')}</span>
                   {isPrep ? (
                     <div className="stp effcell prep-off" style={{ width: '100%' }}>—</div>
                   ) : (
-                    <button type="button" className="stp effcell" style={{ width: '100%' }}
+                    <button type="button" className={'stp effcell' + (r.targetRir == null ? ' empty' : '')} style={{ width: '100%' }}
                       onClick={() => ui().openSheet(closeR => <>
                         <h3>{t('Target RIR')}</h3>
                         <div className="sect-b">
@@ -916,7 +916,8 @@ export function ExConfig({ ex, existing, onSave, onDelete, close, routine, routi
                           ))}
                         </div>
                       </>)}>
-                      {r.targetRir != null ? rirText(r.targetRir) : '—'}
+                      <span>{r.targetRir != null ? rirText(r.targetRir) : t('No target')}</span>
+                      <Icon name="chevronDown" style={{ width: 11, height: 11, opacity: 0.65, flex: 'none' }} />
                     </button>
                   )}
                 </div>
@@ -945,14 +946,46 @@ export function ExConfig({ ex, existing, onSave, onDelete, close, routine, routi
         subtitle={bw ? t('No weight to enter — just log the reps.') : t('Ask for a weight on every set.')}>
         <Switch checked={bw} onChange={v => setC(x => ({ ...x, bodyweight: v, weight: v ? 0 : x.weight }))} />
       </Row>
-      {mode === 'reps' && !isRangeTop && !usePerSet && <Row icon="shuffle" iconTint="var(--blue)" title={t('Reps per side')}
-        subtitle={perSide ? t('You still log the total: {0} is {1} per side.', c.reps || 0, fmtNum(sideReps(c.reps))) : t('For lunges, single-arm rows and the like.')}>
-        <Switch checked={perSide} onChange={v => setC(x => ({ ...x, side: v || undefined, reps: v ? Math.ceil((x.reps || 0) / 2) * 2 : x.reps }))} />
-      </Row>}
-      {routineEdit && mode === 'reps' && !usePerSet && <SelectRow icon="target" iconTint="var(--acc)" title={t('Target RIR')}
-        sheetTitle={t('Target RIR')} value={normTargetRir(c.targetRir) ?? ''}
-        options={targetRirOptions(c.targetRir)}
-        onChange={v => setC(x => ({ ...x, targetRir: v === '' ? undefined : v }))} />}
+      {mode === 'reps' && (usePerSet || !isRangeTop) && (() => {
+        const sampleReps = usePerSet
+          ? (rows.find(r => r.goal)?.reps ?? rows.find(r => resolveRoleClass(r.role, customRoles) !== 'prep')?.reps ?? rows[0]?.reps)
+          : c.reps
+        const exactSample = !repsRange(sampleReps) && Number(sampleReps) > 0 ? Number(sampleReps) : null
+        return <Row icon="shuffle" iconTint="var(--blue)" title={t('Reps per side')}
+          subtitle={perSide && exactSample
+            ? t('You still log the total: {0} is {1} per side.', exactSample, fmtNum(sideReps(exactSample)))
+            : t('For lunges, single-arm rows and the like.')}>
+          <Switch checked={perSide} onChange={v => {
+            setC(x => ({ ...x, side: v || undefined, reps: v && !repsRange(x.reps) ? Math.ceil((x.reps || 0) / 2) * 2 : x.reps }))
+            if (v && usePerSet) {
+              setRows(prev => prev.map(r => (!repsRange(r.reps) && Number.isFinite(Number(r.reps))
+                ? { ...r, reps: Math.ceil(Number(r.reps) / 2) * 2 }
+                : r)))
+            }
+          }} />
+        </Row>
+      })()}
+      {routineEdit && mode === 'reps' && (!usePerSet || rows.some(r => resolveRoleClass(r.role, customRoles) !== 'prep')) && (() => {
+        if (!usePerSet) {
+          return <SelectRow icon="target" iconTint="var(--acc)" title={t('Target RIR')}
+            sheetTitle={t('Target RIR')} value={normTargetRir(c.targetRir) ?? ''}
+            options={targetRirOptions(c.targetRir)}
+            onChange={v => setC(x => ({ ...x, targetRir: v === '' ? undefined : v }))} />
+        }
+        const nonPrepRirs = rows
+          .filter(r => resolveRoleClass(r.role, customRoles) !== 'prep')
+          .map(r => normTargetRir(r.targetRir) ?? '')
+        const uniform = nonPrepRirs.length && nonPrepRirs.every(v => v === nonPrepRirs[0]) ? nonPrepRirs[0] : null
+        const mixedText = nonPrepRirs.filter(v => v !== '').map(rirText).join(', ')
+        return <SelectRow icon="target" iconTint="var(--acc)" title={t('Target RIR')}
+          sheetTitle={t('Target RIR')}
+          value={uniform !== null ? uniform : mixedText}
+          options={targetRirOptions(uniform ?? '')}
+          onChange={v => {
+            const nextRir = v === '' ? undefined : v
+            setRows(prev => prev.map(r => (resolveRoleClass(r.role, customRoles) === 'prep' ? r : { ...r, targetRir: nextRir })))
+          }} />
+      })()}
     </div>}
     {!cardio && !(bw && !hasLoad) && <div className="sect-b" style={{ marginBottom: 8 }}>
       <Row icon="scale" iconTint="var(--teal)" title={t('Weight unit')}
