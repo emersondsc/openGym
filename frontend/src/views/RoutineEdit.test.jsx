@@ -73,4 +73,27 @@ describe('RoutineEdit view', () => {
     expect(html).not.toContain('Linear progression')
     expect(html).not.toContain('Deload routine')
   })
+
+  it('renders set-role badges (Aquecimento, PAP, Back-off) when exercise has setTargets', () => {
+    mockS.routines[0].ex = [
+      {
+        id: '0043',
+        sets: 5,
+        mode: 'reps',
+        weight: 100,
+        reps: '8-12',
+        setTargets: [
+          { role: 'warmup', weight: 50, reps: 8 },
+          { role: 'pap', weight: 110, reps: 2 },
+          { weight: 100, reps: '8-12', goal: true },
+          { weight: 100, reps: '8-12', goal: true },
+          { role: 'backoff', weight: 80, reps: 12 },
+        ],
+      },
+    ]
+    const html = renderRoutine('r1')
+    expect(html).toContain('1× Aquecimento')
+    expect(html).toContain('1× PAP')
+    expect(html).toContain('1× Back-off')
+  })
 })

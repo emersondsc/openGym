@@ -435,7 +435,7 @@ function AddToRoutine({ ex, close }) {
       const r = isNew ? S().routines[S().routines.length - 1] : st.routines.find(x => x.id === rid)
       toast(t('“{0}” added to {1}', exName(ex), r ? r.name : t('routine')))
       if (isNew && r) nav('/plan/r/' + r.id)
-    }, null, isNew ? null : st.routines.find(x => x.id === rid))
+    }, null, isNew ? null : st.routines.find(x => x.id === rid), { routineEdit: true })
   }
   return <>
     <h3 className="capitalize">{t('Add “{0}”', exName(ex))}</h3>
@@ -652,7 +652,7 @@ function RepsInput({ value, perSide, onChange }) {
   )
 }
 
-function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit }) {
+export function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit, saveLabel }) {
   const st = useStore(s => s.S)
   const customRoles = st.customSetRoles || []
   const effKind = effortOf(st)
@@ -669,13 +669,14 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit 
   const unitSel = normUnit(c.unit != null ? c.unit : st.unit)
   const isRangeTop = mode === 'reps' && !!repsRange(c.reps)
 
+  const withKey = r => ({ ...r, _k: r._k || uid() })
   const [usePerSet, setUsePerSet] = useState(() => mode === 'reps' && Array.isArray(c.setTargets) && c.setTargets.length > 0)
   const [rows, setRows] = useState(() => {
-    if (Array.isArray(c.setTargets) && c.setTargets.length) return JSON.parse(JSON.stringify(c.setTargets))
+    if (Array.isArray(c.setTargets) && c.setTargets.length) return JSON.parse(JSON.stringify(c.setTargets)).map(withKey)
     const n = Math.max(1, Math.round(c.sets) || 3)
     const baseReps = c.reps ?? 10
     const baseW = c.weight ?? 0
-    return Array.from({ length: n }, () => ({
+    return Array.from({ length: n }, () => withKey({
       weight: baseW, reps: baseReps, ...(c.targetRir != null ? { targetRir: c.targetRir } : {}), goal: true
     }))
   })
@@ -688,7 +689,7 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit 
   const togglePerSet = on => {
     if (on) {
       const n = Math.max(1, Math.round(c.sets) || 3)
-      setRows(Array.from({ length: n }, () => ({
+      setRows(Array.from({ length: n }, () => withKey({
         weight: c.weight || 0, reps: c.reps ?? 10, ...(c.targetRir != null ? { targetRir: c.targetRir } : {}), goal: true
       })))
       setUsePerSet(true)
@@ -734,11 +735,37 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit 
     return next
   }))
 
+  const moveRow = (idx, dir) => setRows(prev => {
+    const j = idx + dir
+    if (j < 0 || j >= prev.length) return prev
+    const next = [...prev]
+    ;[next[idx], next[j]] = [next[j], next[idx]]
+    return next
+  })
+
+  const addRoleRow = role => setRows(prev => {
+    if (prev.length >= 20) return prev
+    const workBase = [...prev].reverse().find(r => resolveRoleClass(r.role, customRoles) !== 'prep') || prev[prev.length - 1]
+    const baseW = Number(workBase?.weight) || 0
+    const roundW = factor => (baseW > 0 ? Math.round((baseW * factor) / 2.5) * 2.5 : 0)
+    if (role === 'warmup') return [...prev, withKey({ role, weight: roundW(0.5), reps: 8 })]
+    if (role === 'feeder') return [...prev, withKey({ role, weight: roundW(0.75), reps: 4 })]
+    if (role === 'pap') return [...prev, withKey({ role, weight: roundW(1.05), reps: 2 })]
+    if (role === 'backoff') return [...prev, withKey({ role, weight: roundW(0.8), reps: workBase?.reps ?? 10 })]
+    const last = prev[prev.length - 1] || { weight: 0, reps: 10, goal: true }
+    const { _k, ...rest } = last
+    return [...prev, withKey(rest)]
+  })
+
+  const hasLoad = (routineEdit && usePerSet && mode === 'reps')
+    ? rows.some(r => (Number(r.weight) || 0) > 0)
+    : (c.weight > 0)
+
   const save = () => {
     close()
     const flags = {}
     if (bw !== isBodyweightEq(ex.id)) flags.bodyweight = bw
-    if (!cardio && !(bw && !(c.weight > 0)) && unitSel !== normUnit(st.unit)) flags.unit = unitSel
+    if (!cardio && !(bw && !hasLoad) && unitSel !== normUnit(st.unit)) flags.unit = unitSel
 
     if (cardio) {
       const sets = Math.max(1, Math.round(c.sets) || 1)
@@ -841,7 +868,7 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit 
             const role = r.role || 'work'
             const cls = resolveRoleClass(role, customRoles)
             const isPrep = cls === 'prep'
-            return <div key={i} className="excfg-setcard">
+            return <div key={r._k} className="excfg-setcard">
               <div className="row between" style={{ gap: 6, marginBottom: 8 }}>
                 <div className="row" style={{ gap: 6 }}>
                   <span className="dim small" style={{ minWidth: 16 }}>{i + 1}</span>
@@ -850,11 +877,17 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit 
                     {resolveRoleName(role, customRoles, t)} <Icon name="chevronDown" style={{ width: 11, height: 11 }} />
                   </button>
                 </div>
-                <div className="row" style={{ gap: 6 }}>
+                <div className="row" style={{ gap: 4 }}>
                   {!isPrep && <button type="button" className={'excfg-goal-btn' + (r.goal ? ' on' : '')}
                     onClick={() => setGoalAt(i)}>
                     <Icon name={r.goal ? 'starFill' : 'star'} />{t('Goal')}
                   </button>}
+                  {rows.length > 1 && <>
+                    <button type="button" className="iconbtn mini" disabled={i === 0} aria-label={t('Move up')}
+                      onClick={() => moveRow(i, -1)}><Icon name="chevronUp" /></button>
+                    <button type="button" className="iconbtn mini" disabled={i === rows.length - 1} aria-label={t('Move down')}
+                      onClick={() => moveRow(i, 1)}><Icon name="chevronDown" /></button>
+                  </>}
                   <button type="button" className="iconbtn mini" disabled={rows.length <= 1} aria-label={t('Remove this set')}
                     onClick={() => setRows(p => p.length > 1 ? p.filter((_, k) => k !== i) : p)}><Icon name="xmark" /></button>
                 </div>
@@ -892,10 +925,15 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit 
           })}
         </div>
         <div style={{ height: 8 }} />
-        <Button size="sm" icon="plus" disabled={rows.length >= 20}
-          onClick={() => setRows(p => { const last = p[p.length - 1] || { weight: 0, reps: 10, goal: true }; return [...p, { ...last }] })}>
-          {t('Add set')}
-        </Button>
+        <div className="excfg-quick-roles">
+          <Button size="sm" icon="plus" disabled={rows.length >= 20} onClick={() => addRoleRow()}>{t('Add set')}</Button>
+          {['warmup', 'feeder', 'pap', 'backoff'].map(role => (
+            <button key={role} type="button" className="chip nocap" disabled={rows.length >= 20}
+              onClick={() => addRoleRow(role)}>
+              + {t(ROLE_NAME_KEY[role])}
+            </button>
+          ))}
+        </div>
       </div>
     )}
 
@@ -916,7 +954,7 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit 
         options={targetRirOptions(c.targetRir)}
         onChange={v => setC(x => ({ ...x, targetRir: v === '' ? undefined : v }))} />}
     </div>}
-    {!cardio && !(bw && !(c.weight > 0)) && !(routineEdit && usePerSet && mode === 'reps') && <div className="sect-b" style={{ marginBottom: 8 }}>
+    {!cardio && !(bw && !hasLoad) && <div className="sect-b" style={{ marginBottom: 8 }}>
       <Row icon="scale" iconTint="var(--teal)" title={t('Weight unit')}
         subtitle={unitSel === normUnit(st.unit)
           ? t('Same as your profile ({0})', normUnit(st.unit))
@@ -929,15 +967,15 @@ function ExConfig({ ex, existing, onSave, onDelete, close, routine, routineEdit 
       <Stepper label={t('Added ({0})', unitSel)} value={c.weight || 0} step={2.5}
         onChange={v => setC(x => ({ ...x, weight: v }))} />
     </div>}
-    <Button variant="primary" onClick={save}>{existing ? t('Save') : t('Add to routine')}</Button>
+    <Button variant="primary" onClick={save}>{existing ? t('Save') : (saveLabel || t('Add to routine'))}</Button>
     {ex.custom && <><div style={{ height: 8 }} /><Button icon="pencil" onClick={() => { close(); customExSheet(ex) }}>{t('Edit or delete this exercise')}</Button></>}
     {onDelete && <><div style={{ height: 8 }} /><Button variant="danger" onClick={() => { close(); onDelete() }}>{t('Remove from routine')}</Button></>}
   </>
 }
-// opts.routineEdit: aberto pelo editor de rotina, o único lugar que edita o RIR alvo e setTargets.
+// opts.routineEdit: habilita edição de RIR alvo e setTargets (Warm-up, PAP, Feeder, Working, Back-off, custom).
 export const exConfigSheet = (ex, existing, onSave, onDelete, routine, opts = {}) =>
   ui().openSheet(close => <ExConfig ex={ex} existing={existing} onSave={onSave} onDelete={onDelete}
-    routine={routine} routineEdit={!!opts.routineEdit} close={close} />)
+    routine={routine} routineEdit={!!opts.routineEdit} saveLabel={opts.saveLabel} close={close} />)
 
 /* ============================ glyph picker ============================ */
 // Grouped by what the glyph means for a training day, so picking one is a scan

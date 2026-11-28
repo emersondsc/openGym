@@ -545,11 +545,16 @@ function ActiveWorkout() {
     <div style={{ height: 12 }} />
     <div className="row wnav">
       <Button icon="chevronLeft" disabled={unitIdx <= 0} onClick={() => update(s => { s.active.cur = units[unitIdx - 1][0] })}>{t('Prev')}</Button>
-      <Button onClick={() => exercisePicker(ex => exConfigSheet(ex, null, cfg => update(s => {
-        const full = { ...cfg, id: ex.id }
-        s.active.entries.push({ id: ex.id, adhoc: true, target: { ...cfg }, setsTagged: true, sets: buildSets(s, full) })
-        s.active.cur = s.active.entries.length - 1
-      }), null, S.routines.find(r => r.id === A.routineId)), S.active.entries.map(e => e.id))} icon="plus" className="mid">{t('Add exercise')}</Button>
+      <Button onClick={() => {
+        const h = exercisePicker(ex => exConfigSheet(ex, null, cfg => {
+          h.close()
+          update(s => {
+            const full = { ...cfg, id: ex.id }
+            s.active.entries.push({ id: ex.id, adhoc: true, target: { ...cfg }, setsTagged: true, sets: buildSets(s, full) })
+            s.active.cur = s.active.entries.length - 1
+          })
+        }, null, S.routines.find(r => r.id === A.routineId), { routineEdit: true, saveLabel: t('Add exercise') }), S.active.entries.map(e => e.id))
+      }} icon="plus" className="mid">{t('Add exercise')}</Button>
       {A.entries.length > 0 && <Button onClick={swapCurrent} icon="shuffle" className="mid">{t('Swap exercise')}</Button>}
       <Button trailingIcon="chevronRight" disabled={unitIdx < 0 || unitIdx >= units.length - 1} onClick={() => update(s => { s.active.cur = units[unitIdx + 1][0] })}>{t('Next')}</Button>
     </div>

@@ -261,10 +261,15 @@ export default function WorkoutEdit() {
     }
   }), usedIds(i))
 
-  const addEx = () => exercisePicker(ex => exConfigSheet(ex, null, cfg => mut(d => {
-    const full = { ...cfg, id: ex.id }
-    d.entries.push({ id: ex.id, target: { ...cfg }, setsTagged: true, sets: buildSets(useStore.getState().S, full) })
-  }), null, S.routines.find(r => r.id === w.routineId)), usedIds())
+  const addEx = () => {
+    const h = exercisePicker(ex => exConfigSheet(ex, null, cfg => {
+      h.close()
+      mut(d => {
+        const full = { ...cfg, id: ex.id }
+        d.entries.push({ id: ex.id, target: { ...cfg }, setsTagged: true, sets: buildSets(useStore.getState().S, full) })
+      })
+    }, null, S.routines.find(r => r.id === w.routineId), { routineEdit: true, saveLabel: t('Add exercise') }), usedIds())
+  }
 
   const del = () => confirmSheet({
     title: t('Delete workout?'), message: t('This removes it from your history for good.'),

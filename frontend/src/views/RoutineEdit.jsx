@@ -28,6 +28,23 @@ import BodyMap from '../components/BodyMap.jsx'
 import { loadOfRoutine, rankOf, MUSCLE_NAME } from '../lib/muscles.js'
 import { sweepRoutineFromSchedule } from '../lib/schedule.js'
 import { useDragReorder } from '../lib/dragReorder.js'
+import { resolveRoleClass, resolveRoleName } from '../lib/set-roles.js'
+
+function roleBadgesOf(e, customSetRoles) {
+  if (!Array.isArray(e?.setTargets) || !e.setTargets.length) return []
+  const counts = new Map()
+  for (const st of e.setTargets) {
+    const role = st?.role && st.role !== 'work' ? st.role : null
+    if (!role) continue
+    counts.set(role, (counts.get(role) || 0) + 1)
+  }
+  return [...counts.entries()].map(([role, count]) => ({
+    role,
+    count,
+    cls: resolveRoleClass(role, customSetRoles),
+    label: resolveRoleName(role, customSetRoles, t),
+  }))
+}
 
 function RestChipForRoutine({ ex, routineId }) {
   const S = useStore(s => s.S)
@@ -128,9 +145,12 @@ export default function RoutineEdit() {
   const unitFirst = new Set(units.filter(u => u.length > 1).map(u => u[0]))
   const inSS = new Set(units.filter(u => u.length > 1).flat())
 
-  const addExercise = () => exercisePicker(ex =>
-    exConfigSheet(ex, null, cfg => edit(x => { x.push({ id: ex.id, ...cfg }) }), null, r, { routineEdit: true })
-  )
+  const addExercise = () => {
+    const h = exercisePicker(ex => exConfigSheet(ex, null, cfg => {
+      h.close()
+      edit(x => { x.push({ id: ex.id, ...cfg }) })
+    }, null, r, { routineEdit: true }))
+  }
 
   const toggleFav = () => {
     const next = !r.fav
@@ -276,6 +296,18 @@ export default function RoutineEdit() {
           <div className="grow">
             <div className="tt capitalize">{exName(ex)}</div>
             <div className="ss">{exLine(e, unitOfCfg(e, S), S.customSetRoles)}</div>
+            {(() => {
+              const badges = roleBadgesOf(e, S.customSetRoles)
+              return badges.length > 0 && (
+                <div className="row" style={{ marginTop: 4, gap: 4, flexWrap: 'wrap' }}>
+                  {badges.map(b => (
+                    <span key={b.role} className={'sb-pill ' + (b.cls === 'prep' ? 'sb-prep' : b.cls === 'intensified' ? 'sb-int' : 'sb-std')}>
+                      {b.count}× {b.label}
+                    </span>
+                  ))}
+                </div>
+              )
+            })()}
             <div className="row" style={{ marginTop: 4, gap: 6, flexWrap: 'wrap' }}>
               <RestChipForRoutine ex={e} routineId={r.id} />
               <span onClick={ev => ev.stopPropagation()}>
