@@ -21,11 +21,42 @@ export const STATS_CARDS = [
 
 export const SCREEN_CARDS = { home: HOME_CARDS, stats: STATS_CARDS }
 
+// Padrão para novos perfis (e para quem nunca personalizou os cards):
+// Home mostra apenas "Bem-vindo!" (para quem ainda não tem rotina);
+// Stats mostra apenas "Atividade — últimos 12 meses" e "Treinos recentes".
+export const DEFAULT_HIDDEN_CARDS = {
+  home: { streak: true, volume: true, exercise: true },
+  stats: { coach: true, muscles: true, effort: true, weight: true, exercise: true },
+}
+
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const copyMap = v => (isObj(v) ? { ...v } : {})
 
+export function defaultHiddenCards() {
+  return {
+    home: { ...DEFAULT_HIDDEN_CARDS.home },
+    stats: { ...DEFAULT_HIDDEN_CARDS.stats },
+  }
+}
+
+// Resolve o mapa efetivo de cards ocultos: perfis salvos antes desta mudança trazem
+// `hiddenCards: { home: {}, stats: {} }` do padrão antigo sem `cardsChosen: true`.
+// Só quem já tinha algum card oculto manualmente ou `cardsChosen: true` mantém o mapa salvo.
+export function effectiveHiddenCards(S) {
+  const hc = isObj(S?.hiddenCards) ? S.hiddenCards : {}
+  if (S?.cardsChosen) {
+    return { home: copyMap(hc.home), stats: copyMap(hc.stats) }
+  }
+  const hasExplicit = Object.values(hc.home || {}).some(v => v === true)
+    || Object.values(hc.stats || {}).some(v => v === true)
+  if (hasExplicit) {
+    return { home: copyMap(hc.home), stats: copyMap(hc.stats) }
+  }
+  return defaultHiddenCards()
+}
+
 export function isCardHidden(S, screen, id) {
-  return S?.hiddenCards?.[screen]?.[id] === true
+  return effectiveHiddenCards(S)?.[screen]?.[id] === true
 }
 
 export function withCardHidden(hiddenCards, screen, id, hidden) {

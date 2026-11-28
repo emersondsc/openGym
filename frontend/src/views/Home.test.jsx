@@ -26,7 +26,7 @@ const { default: Home } = await import('./Home.jsx')
 const baseState = (over = {}) => ({
   unit: 'kg', body: 'male', bodyweight: [], routines: [], week: {}, dayPlan: {},
   workouts: [], active: null, activities: {}, hiddenCards: { home: {}, stats: {} },
-  exWeights: {}, customSetRoles: [], ...over,
+  cardsChosen: true, exWeights: {}, customSetRoles: [], ...over,
 })
 const renderHome = () => renderToStaticMarkup(<MemoryRouter><Home /></MemoryRouter>)
 
@@ -41,7 +41,26 @@ describe('Home — esconder cards', () => {
     mockS = baseState()
   })
 
-  it('mostra botões de ocultar nos cards ocultáveis e mantém card Hoje/Semana sempre visível', () => {
+  it('por padrão mostra apenas Hoje/Semana e Bem-vindo para novos usuários', () => {
+    mockS = baseState({ cardsChosen: false })
+    const html = renderHome()
+    expect(html).toContain('Hoje')
+    expect(html).toContain('Bem-vindo!')
+    expect(html).not.toContain('sequência de 0 semanas')
+    expect(html).not.toContain('Volume semanal')
+    expect(html).not.toContain('Progresso por exercício')
+
+    // Ao criar rotina, Bem-vindo some e nenhum card extra aparece por padrão
+    mockS = baseState({ cardsChosen: false, routines: [{ id: 'r1', name: 'Push', ex: [] }] })
+    const withRoutine = renderHome()
+    expect(withRoutine).toContain('Hoje')
+    expect(withRoutine).not.toContain('Bem-vindo!')
+    expect(withRoutine).not.toContain('sequência de 0 semanas')
+    expect(withRoutine).not.toContain('Volume semanal')
+    expect(withRoutine).not.toContain('Progresso por exercício')
+  })
+
+  it('mostra botões de ocultar nos cards ocultáveis quando exibidos e mantém card Hoje/Semana sempre visível', () => {
     const html = renderHome()
     expect(html).toContain('Hoje')
     expect(html).toContain('Ocultar Bem-vindo!')

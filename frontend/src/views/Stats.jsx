@@ -8,7 +8,7 @@ import { fmtNum, fmtDate, fmtVol, todayISO, weekKey } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { bwSheet, goalSheet, dayListSheet, workoutDetailSheet } from '../sheets.jsx'
 import { historyItems, runsOn } from '../lib/activities.js'
-import { isCardHidden, clearHiddenCards } from '../lib/cards.js'
+import { isCardHidden, clearHiddenCards, effectiveHiddenCards } from '../lib/cards.js'
 import HistoryList from '../components/HistoryList.jsx'
 import HideCardBtn from '../components/HideCardBtn.jsx'
 import LineChart from '../components/LineChart.jsx'
@@ -211,7 +211,7 @@ export default function Stats() {
       <div className="ico"><Icon name="eyeOff" /></div>
       <div>{t('All Stats cards are hidden.')}</div>
       <div style={{ marginTop: 12 }}>
-        <Button size="sm" variant="primary" onClick={() => update(s => { s.hiddenCards = clearHiddenCards(s.hiddenCards, 'stats') })}>
+        <Button size="sm" variant="primary" onClick={() => update(s => { s.hiddenCards = clearHiddenCards(effectiveHiddenCards(s), 'stats'); s.cardsChosen = true })}>
           {t('Show all cards')}
         </Button>
       </div>

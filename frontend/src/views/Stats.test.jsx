@@ -47,6 +47,27 @@ describe('Stats — Treinos recentes com corridas', () => {
     mockS = baseState()
   })
 
+  it('por padrão mostra apenas Atividade (heatmap) e Treinos recentes quando há treinos', () => {
+    const emptyHtml = renderStats()
+    expect(emptyHtml).toContain('Atividade — últimos 12 meses')
+    expect(emptyHtml).not.toContain('Treinos recentes')
+    expect(emptyHtml).not.toContain('Seu progresso')
+    expect(emptyHtml).not.toContain('Peso corporal')
+    expect(emptyHtml).not.toContain('Progresso por exercício')
+
+    mockS = baseState({
+      workouts: [workout('w1', '2026-11-21')],
+      bodyweight: [{ d: '2026-11-21', w: 80, t: 1000 }],
+    })
+    const withData = renderStats()
+    expect(withData).toContain('Atividade — últimos 12 meses')
+    expect(withData).toContain('Treinos recentes')
+    expect(withData).not.toContain('Seu progresso')
+    expect(withData).not.toContain('Equilíbrio muscular')
+    expect(withData).not.toContain('Peso corporal')
+    expect(withData).not.toContain('Progresso por exercício')
+  })
+
   it('mostra corridas junto aos treinos no bloco Treinos recentes e no total, limitado a 6', () => {
     mockS = baseState({
       workouts: [1, 2, 3, 4, 5, 6].map(i => workout(`w${i}`, `2026-11-1${i}`)),
@@ -96,6 +117,7 @@ describe('Stats — Treinos recentes com corridas', () => {
     mockS = baseState({
       workouts: [workout('w1', '2026-11-21')],
       activities: { r1: run('2026-11-21') },
+      cardsChosen: true,
       hiddenCards: { home: {}, stats: { heatmap: true, recent: true, coach: true, muscles: true, weight: true } },
     })
     const html = renderStats()
@@ -110,6 +132,7 @@ describe('Stats — Treinos recentes com corridas', () => {
 
   it('mostra aviso e botão de restaurar quando todos os cards de Stats estão ocultos', () => {
     mockS = baseState({
+      cardsChosen: true,
       hiddenCards: { home: {}, stats: { heatmap: true, recent: true, coach: true, muscles: true, effort: true, weight: true, exercise: true } },
     })
     const html = renderStats()

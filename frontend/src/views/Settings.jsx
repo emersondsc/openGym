@@ -6,7 +6,7 @@ import { ACCENTS, SKINS, skinOf, effAccent, todayISO, localTZ, fmtDate, uid } fr
 import { NATIVE_SET_ROLES, ROLE_NAME_KEY, BASE_CLASS_OF_NATIVE, MAX_ACTIVE_CUSTOM_ROLES, MAX_ROLE_NAME } from '../lib/set-roles.js'
 import { effortOf } from '../lib/history.js'
 import { hasEffort } from '../lib/effort.js'
-import { visibleCardsFor, isCardHidden, withCardHidden, clearHiddenCards, countHidden } from '../lib/cards.js'
+import { visibleCardsFor, isCardHidden, withCardHidden, clearHiddenCards, countHidden, effectiveHiddenCards } from '../lib/cards.js'
 import { api, webauthnOK, passkeyLogin, passkeyRegister, IS_ANDROID, deviceName, listPasskeys, passkeyAddStart, passkeyAddFinish, passkeyRemove } from '../lib/api.js'
 import { pushSupported, enablePush, disablePush, sendTestPush } from '../lib/push.js'
 import { wakeLockSupported } from '../lib/wakelock.js'
@@ -569,14 +569,20 @@ function CardsSheet({ screen, close }) {
         const shown = !isCardHidden(S, screen, c.id)
         return (
           <Row key={c.id} title={t(c.label)}>
-            <Switch checked={shown} onChange={v => update(s => { s.hiddenCards = withCardHidden(s.hiddenCards, screen, c.id, !v) })} />
+            <Switch checked={shown} onChange={v => update(s => {
+              s.hiddenCards = withCardHidden(effectiveHiddenCards(s), screen, c.id, !v)
+              s.cardsChosen = true
+            })} />
           </Row>
         )
       })}
     </div>
     {hiddenN > 0 && <>
       <div style={{ height: 12 }} />
-      <Button onClick={() => update(s => { s.hiddenCards = clearHiddenCards(s.hiddenCards, screen) })}>
+      <Button onClick={() => update(s => {
+        s.hiddenCards = clearHiddenCards(effectiveHiddenCards(s), screen)
+        s.cardsChosen = true
+      })}>
         {t('Show all')}
       </Button>
     </>}
@@ -600,7 +606,13 @@ function CardsSection({ S, user, update, toast }) {
       <Row icon="chart" iconTint="var(--blue)" title={t('Stats')} value={status(statsHidden)} accessory="chevron" onClick={() => openCards('stats')} />
       {anyHidden && (
         <Row icon="eye" iconTint="var(--teal)" title={t('Show all cards')} accessory="chevron"
-          onClick={() => { update(s => { s.hiddenCards = clearHiddenCards(s.hiddenCards) }); toast(t('All cards visible')) }} />
+          onClick={() => {
+            update(s => {
+              s.hiddenCards = clearHiddenCards(effectiveHiddenCards(s))
+              s.cardsChosen = true
+            })
+            toast(t('All cards visible'))
+          }} />
       )}
     </Section>
   )

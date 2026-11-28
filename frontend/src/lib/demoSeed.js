@@ -156,6 +156,8 @@ export function buildDemoState() {
     targetW: TARGET_W,
     // The history is rated, so the demo turns the column on and the stats get a scale to
     // label their aggregates with instead of guessing one (see displayScale).
-    effort: 'rir'
+    effort: 'rir',
+    hiddenCards: { home: {}, stats: {} },
+    cardsChosen: true,
   }
 }

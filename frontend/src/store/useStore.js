@@ -12,6 +12,7 @@ import { MOBILE, nativeLoad, nativeSave, syncReminder } from '../lib/mobile.js'
 import { mergeWorkouts, mergeExWeights, mergeCustomSetRoles, freshMark, sigOf } from '../lib/workout-edit.js'
 import { mergeActivities } from '../lib/activities.js'
 import { migrateLegacyRepRange } from '../lib/history.js'
+import { defaultHiddenCards } from '../lib/cards.js'
 
 const KEY = 'gym_state_v1'
 export const DEF = {
@@ -41,7 +42,10 @@ export const DEF = {
   reminder: { on: false, time: '08:00', tz: null }, effort: null,
   mesos: [], activeMeso: null, mesoPrev: null, customSetRoles: [],
   // Cards ocultos em Home e Stats: { home: { [id]: true }, stats: { [id]: true } }.
-  hiddenCards: { home: {}, stats: {} },
+  // Padrão (2026-11): na Home só Bem-vindo; em Stats só Atividade e Treinos recentes.
+  // cardsChosen é gravado apenas quando o usuário altera algum card manualmente.
+  hiddenCards: defaultHiddenCards(),
+  cardsChosen: false,
   // Corridas (docs/specs/spec_corrida.md): mapa por id, juntado por mergeActivities nos dois merges.
   activities: {}
 }

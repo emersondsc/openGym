@@ -35,7 +35,7 @@ const baseState = (over = {}) => ({
   theme: 'dark', accent: 'teal', skin: 'takt', body: 'male', targetW: null,
   bodyweight: [], routines: [{ id: 'r1', ex: [] }], week: {}, dayPlan: {},
   workouts: [], activities: {}, customSetRoles: [], hiddenCards: { home: {}, stats: {} },
-  ...over,
+  cardsChosen: true, ...over,
 })
 const renderSettings = () => renderToStaticMarkup(<MemoryRouter><Settings /></MemoryRouter>)
 
@@ -48,6 +48,15 @@ describe('Settings — seção Cards', () => {
   beforeEach(async () => {
     await setLang('pt')
     mockS = baseState()
+  })
+
+  it('mostra contagem padrão de cards ocultos quando cardsChosen é falso', () => {
+    mockS = baseState({ cardsChosen: false })
+    const html = renderSettings()
+    expect(html).toContain('Cards')
+    expect(html).toContain('3 ocultos')
+    expect(html).toContain('5 ocultos')
+    expect(html).toContain('Mostrar todos os cards')
   })
 
   it('mostra Todos visíveis quando nenhum card está oculto e oculta o atalho Mostrar todos os cards', () => {
