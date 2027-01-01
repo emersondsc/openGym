@@ -5,6 +5,7 @@
 // que estava lá e sem regra nenhuma sobre quem escreveu (quem coordena é o assistente, lendo antes
 // de escrever; isso não é assunto desta API). Um arquivo mais rico que o nosso objeto entra
 // inteiro: campo desconhecido é preservado em qualquer nível.
+import { validateMethod } from './method.js';
 import { withState, parseIfMatch, checkIfMatch, stateMeta } from './routines.js';
 
 // O id carrega a data de início e, quando aquele dia já tem um mesociclo, um sufixo curto
@@ -55,6 +56,8 @@ export function validateMesoBody(meso) {
   if (tooLong(meso.goal, 400)) {
     return { error: 'goal must be <= 400 chars', code: 'BAD_MESO_GOAL', field: 'goal' };
   }
+  const badMethod = validateMethod(meso.method);
+  if (badMethod) return badMethod;
   const weeks = meso.weeks;
   if (!Array.isArray(weeks) || weeks.length < 1 || weeks.length > MAX_WEEKS) {
     return { error: `weeks must be 1..${MAX_WEEKS}`, code: 'BAD_MESO_WEEKS', field: 'weeks' };

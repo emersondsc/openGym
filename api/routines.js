@@ -84,8 +84,8 @@ export function defaultExFields(eid, mode, eq) {
 /** Trocar de modo remove os campos do modo anterior (espelha exConfigSheet, sheets.jsx:512-523). */
 export function stripCrossModeFields(e, mode) {
   const o = { ...e };
-  if (mode === 'time') { delete o.reps; delete o.min; delete o.speed; delete o.repsMin; delete o.repsMax; delete o.targetRir; delete o.setTargets; }
-  else if (mode === 'cardio') { for (const k of ['reps', 'sec', 'repsMin', 'repsMax', 'prog', 'inc', 'targetRir', 'setTargets']) delete o[k]; }
+  if (mode === 'time') { delete o.reps; delete o.min; delete o.speed; delete o.repsMin; delete o.repsMax; delete o.repRange; delete o.targetRir; delete o.setTargets; }
+  else if (mode === 'cardio') { for (const k of ['reps', 'sec', 'repsMin', 'repsMax', 'repRange', 'prog', 'inc', 'targetRir', 'setTargets']) delete o[k]; }
   else { delete o.sec; delete o.min; delete o.speed; }
   return o;
 }
@@ -166,6 +166,13 @@ export function validateExEntry(e, opt = {}) {
   for (const f of ['repsMin', 'repsMax']) {
     if (e[f] !== undefined && !(Number.isInteger(e[f]) && e[f] >= 1)) {
       return bad('BAD_FIELD', f, `${f} must be an integer >= 1`);
+    }
+  }
+  // Faixa do método, separada de `reps` (o alvo do dia). null apaga.
+  if (e.repRange !== undefined && e.repRange !== null) {
+    const m = typeof e.repRange === 'string' ? REP_RANGE.exec(e.repRange) : null;
+    if (!m || !(+m[1] >= 1 && +m[1] < +m[2] && +m[2] <= MAX_REPS)) {
+      return bad('BAD_REP_RANGE', 'repRange', `repRange must be "A-B" with 1 <= A < B <= ${MAX_REPS}`);
     }
   }
   if (e.targetRir !== undefined && e.targetRir !== null && !isValidTargetRir(e.targetRir)) {
@@ -275,6 +282,7 @@ export function mergeRoutine(cur, body, catalog, custom, customRoles = null) {
         });
       }
       // spec_meta_de_hoje: null apaga o RIR alvo; o valor gravado vem sem espaços.
+      if (merged.repRange === null) delete merged.repRange;
       if (merged.targetRir === null) delete merged.targetRir;
       else if (merged.targetRir !== undefined && isValidTargetRir(merged.targetRir)) merged.targetRir = normTargetRir(merged.targetRir);
       const modeChanged = !target || ((declared ?? target.mode) !== target.mode);

@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import {
   LIMITS, addDays, spanDays, realISO, mesoBytes, todayInMeso, phaseFor, buildWeeks, weeksFromRange,
   shiftWeeks, resolveWeeks, normalizeMeso, extrasOf, weekAt, mesoState, activateMesoState,
-  mergeMesos, fixMesoPointers, removeMesoState, pickMeso, uniqueMesoId, MESO_ID_RE
+  mergeMesos, fixMesoPointers, removeMesoState, pickMeso, uniqueMesoId, MESO_ID_RE, methodLines
 } from './meso.js'
 
 const M = (over = {}) => ({
@@ -243,5 +243,44 @@ describe('apagar um mesociclo', () => {
     const S = {}
     expect(removeMesoState(S, 'a')).toBe(null)
     expect(S.activeMeso).toBeUndefined()
+  })
+})
+
+describe('methodLines', () => {
+  it('formata double, linear, custom e devolve null sem método', () => {
+    expect(methodLines(null)).toBe(null)
+    expect(methodLines(undefined)).toBe(null)
+
+    const d = methodLines({
+      v: 1, name: 'Dupla progressão',
+      progression: { type: 'double', trigger: { sets: 'all', sessions: 1, require_rir: true }, increase_pct: [2, 5] },
+      rep_ranges: { default: '8-12' }, effort: { target_rir: '1-2' }, notes: 'Subir devagar'
+    })
+    expect(d).toEqual([
+      ['Method', 'Dupla progressão'],
+      ['Progression', 'all sets at the top of the range · 1 session(s)'],
+      ['Increase', '2–5%'],
+      ['Reps', '8–12'],
+      ['RIR', '1–2'],
+      ['Notes', 'Subir devagar']
+    ])
+
+    const l = methodLines({
+      v: 1, name: 'Linear',
+      progression: { type: 'linear', trigger: { sets: 'first', sessions: 2, require_rir: false }, increase_pct: [2.5, 5] }
+    })
+    expect(l).toEqual([
+      ['Method', 'Linear'],
+      ['Progression', 'the first set at the prescribed reps · 2 session(s)'],
+      ['Increase', '2.5–5%']
+    ])
+
+    const c = methodLines({ v: 1, name: 'Ondulatório', progression: { type: 'custom' } })
+    expect(c).toEqual([
+      ['Method', 'Ondulatório'],
+      ['Progression', 'described in the notes']
+    ])
+
+    expect(extrasOf({ id: 'meso-2027-01-04', method: { v: 1 }, extraField: 1 }).map(([k]) => k)).toEqual(['extraField'])
   })
 })

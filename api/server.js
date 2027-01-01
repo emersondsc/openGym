@@ -1095,6 +1095,8 @@ const routes = {
     const actor = readActor(req, user.id, raw, req.method, '/api/data');
     if (actor.err) return json(res, 400, { error: 'actor signature invalid', code: actor.err });
     guardMesoStamps(body.state, cur, actor);
+    // O perfil do aluno só muda por proposta com passkey: o app lê e devolve, nunca escreve.
+    if (cur?.coachProfile) body.state.coachProfile = cur.coachProfile; else delete body.state.coachProfile;
     // Token forte (igualdade) quando o cliente manda um; senão o guard por `_ts` de sempre, para
     // o PWA publicado seguir funcionando (spec_api_rotinas RF-5/RF-10).
     const curRev = (cur && Number.isInteger(cur.rev)) ? cur.rev : 0;

@@ -12,7 +12,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { fmtDate } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
-import { weekAt, mesoState, todayInMeso, extrasOf, activateMesoState } from '../lib/meso.js'
+import { weekAt, mesoState, todayInMeso, extrasOf, activateMesoState, methodLines } from '../lib/meso.js'
 import { mesoActionsSheet, mesoFormSheet } from '../sheets.jsx'
 import Icon from '../components/Icon.jsx'
 import { Segmented, Button } from '../components/ui.jsx'
@@ -127,6 +127,16 @@ export default function MesoEdit() {
             <div className="lrow-m"><div className="small" style={{ lineHeight: 1.45 }}><b>{head}</b>{rest}</div></div>
           </div>
         })}
+      </div>
+    </>}
+
+    {methodLines(meso.method, t) && <>
+      <h4 className="sec">{t('METHOD')}</h4>
+      <div className="sect-b">
+        {methodLines(meso.method, t).map(([k, v]) => <div key={k} className="lrow" style={{ alignItems: 'flex-start', cursor: 'default' }}>
+          <b className="small" style={{ minWidth: 104, fontWeight: 500 }}>{k}</b>
+          <div className="lrow-m"><div className="small dim" style={{ lineHeight: 1.45 }}>{v}</div></div>
+        </div>)}
       </div>
     </>}
 

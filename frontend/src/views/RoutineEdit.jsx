@@ -273,6 +273,7 @@ export default function RoutineEdit() {
               const keep = { id: x[i].id, sg: x[i].sg }
               if (x[i].note) keep.note = x[i].note
               if (x[i].restSec != null) keep.restSec = x[i].restSec
+              if (x[i].repRange && cfg.mode === 'reps') keep.repRange = x[i].repRange
               x[i] = { ...keep, ...cfg }
             }), () => edit(x => { x.splice(i, 1); cleanupSg(x) }), r, { routineEdit: true })
           }}
