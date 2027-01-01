@@ -128,6 +128,12 @@ const textoAviso = w => {
   if (w.code === 'RESTRICTION_DROPPED') return t('Rule missing from this plan: {0}', w.field)
   if (w.code === 'MESO_OVERWRITE') return t('This replaces the whole mesocycle')
   if (w.code === 'DIET_OVERWRITE') return t('This replaces an existing diet plan')
+  if (w.code === 'LOAD_UP_WITHOUT_TRIGGER') return t('Load increases without meeting the method trigger')
+  if (w.code === 'TRIGGER_MET_NO_INCREASE') return t('Trigger met and load does not increase')
+  if (w.code === 'REPS_OUTSIDE_RANGE') return t('Reps outside the method range')
+  if (w.code === 'METHOD_MISSING') return t('Mesocycle has no method defined')
+  if (w.code === 'METHOD_DROPPED') return t('The current method will be removed')
+  if (w.code === 'UNKNOWN_FIELD') return t('Field the app does not use')
   return w.code
 }
 

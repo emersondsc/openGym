@@ -1238,5 +1238,22 @@ export default {
   "Share with a friend": "Enviar para um amigo",
   "Routine file saved — send it to a friend": "Arquivo da rotina salvo — envie para um amigo",
   "Move up": "Mover para cima",
-  "Move down": "Mover para baixo"
+  "Move down": "Mover para baixo",
+  // método do mesociclo
+  "METHOD": "MÉTODO",
+  "Method": "Método",
+  "Increase": "Aumento",
+  "all sets": "todas as séries",
+  "the first set": "a primeira série",
+  "any set": "qualquer série",
+  "at the top of the range": "no topo da faixa",
+  "at the prescribed reps": "nas reps prescritas",
+  "{0} session(s)": "{0} sessão(ões)",
+  "described in the notes": "descrita nas notas",
+  "Load increases without meeting the method trigger": "A carga sobe sem cumprir o gatilho do método",
+  "Trigger met and load does not increase": "O gatilho foi cumprido e a carga não sobe",
+  "Reps outside the method range": "Reps fora da faixa do método",
+  "Mesocycle has no method defined": "Mesociclo sem método definido",
+  "The current method will be removed": "O método atual será removido",
+  "Field the app does not use": "Campo que o app não usa"
 }

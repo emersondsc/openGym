@@ -368,6 +368,8 @@ export function materializeRoutine(r, catalog, prev, customRoles = []) {
     // para a publicação direta, que passam as duas por aqui.
     const prevItem = prevEx.get(raw.id) || {};
     const prevRir = prevItem.targetRir;
+    if (raw.repRange === undefined && prevItem.repRange !== undefined && mode === 'reps') merged.repRange = prevItem.repRange;
+    else if (merged.repRange === null) delete merged.repRange;
     if (raw.targetRir === undefined && prevRir !== undefined && mode === 'reps') merged.targetRir = prevRir;
     else if (merged.targetRir === null) delete merged.targetRir;
     if (raw.setTargets === null) {

@@ -17,7 +17,7 @@ export const LIMITS = {
 }
 
 export const MESO_KNOWN = new Set([
-  'id', 'name', 'start', 'end', 'goal', 'origin', 'priorities', 'rules',
+  'id', 'name', 'start', 'end', 'goal', 'origin', 'priorities', 'rules', 'method',
   'weeks', 'evidence', 'log', 'activatedBy', 'activatedAt', 'updatedAt'
 ])
 
@@ -187,6 +187,24 @@ export function normalizeMeso(raw, notes = []) {
 /** Chaves que o app não conhece — o que a tela mostra em EXTRAS e o export devolve. */
 export const extrasOf = o => Object.entries(o || {})
   .filter(([k]) => !MESO_KNOWN.has(k) && !k.startsWith('_'))
+
+/** Linhas do método para a tela, ou null. Recebe `t` para não importar i18n aqui. */
+export function methodLines(method, t = (s, ...a) => a.reduce((x, v, i) => x.replace(`{${i}}`, v), s)) {
+  const p = method?.progression
+  if (!p) return null
+  const out = [[t('Method'), method.name]]
+  if (p.type === 'custom') out.push([t('Progression'), t('described in the notes')])
+  else {
+    const sets = { all: t('all sets'), first: t('the first set'), any: t('any set') }[p.trigger.sets]
+    const goal = p.type === 'double' ? t('at the top of the range') : t('at the prescribed reps')
+    out.push([t('Progression'), `${sets} ${goal} · ${t('{0} session(s)', p.trigger.sessions)}`])
+    out.push([t('Increase'), `${p.increase_pct[0]}–${p.increase_pct[1]}%`])
+  }
+  if (method.rep_ranges?.default) out.push([t('Reps'), method.rep_ranges.default.replace('-', '–')])
+  if (method.effort) out.push(['RIR', String(method.effort.target_rir).replace('-', '–')])
+  if (method.notes) out.push([t('Notes'), method.notes])
+  return out
+}
 
 /** A semana que cobre a data (inclusive nas bordas), ou null. */
 export const weekAt = (meso, iso) =>

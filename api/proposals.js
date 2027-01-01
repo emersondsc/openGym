@@ -10,11 +10,12 @@ import { MAX_DIET_BYTES, applyActivateDiet, applyDeleteDiet, applyPutDiet, dietB
          validateDietBody, withDietState } from './diet.js';
 import { applyHistoryFix, validarOps } from './history-fix.js';
 import { MAX_MESO_BYTES, applyActivateMeso, applyDeleteMeso, applyPutMeso, mesoBytes, validateMesoBody } from './meso.js';
+import { constraintErrors, methodWarnings, validateProfile } from './method.js';
 import { applyPublish, findConflicts, parseWeekSpec, todaySP, validatePublish } from './micro.js';
 import { applyRoutineDelete, applyRoutinePatch, canon, loadCatalog, mergeRoutine, readAudit, sha256,
          stateMeta, validateRoutineBody, withState } from './routines.js';
 
-export const KINDS = ['week', 'routine_patch', 'routine_delete', 'mesocycle', 'mesocycle_action', 'history_fix', 'diet', 'diet_action'];
+export const KINDS = ['week', 'routine_patch', 'routine_delete', 'mesocycle', 'mesocycle_action', 'history_fix', 'diet', 'diet_action', 'athlete_profile'];
 export const ID_RE = /^prop-[a-z0-9-]{1,40}$/;
 export const LIMITES = { abertas: 20, bytes: 128 * 1024, title: 200, summary: 2000, reasons: 30, reason: 500, motivo: 500 };
 export const SALTO_MAX = 0.15;
@@ -27,8 +28,8 @@ const SNAPSHOTS_DIAS = 30;
 
 const CAMPOS_ROTINA = ['id', 'name', 'emoji', 'prog'];
 const CAMPOS_EX = ['id', 'sets', 'reps', 'weight', 'mode', 'restSec', 'unit', 'sec', 'min', 'speed',
-  'inc', 'repsMin', 'repsMax', 'side', 'sg', 'prog', 'targetRir', 'setTargets'];
-const CAMPOS_MESO = ['id', 'name', 'start', 'end', 'goal', 'origin', 'priorities', 'rules', 'weeks',
+  'inc', 'repsMin', 'repsMax', 'repRange', 'side', 'sg', 'prog', 'targetRir', 'setTargets'];
+const CAMPOS_MESO = ['id', 'name', 'start', 'end', 'goal', 'origin', 'priorities', 'rules', 'method', 'weeks',
   'evidence', 'log', 'cargas_prescritas', 'estrutura_atual', 'status_semanas', 'fonte', 'criado_em',
   'atualizado_em'];
 const MESO_SISTEMA = ['updatedAt', 'activatedAt', 'activatedBy'];
@@ -68,6 +69,7 @@ export function projetar(S, kind, plan, D) {
   if (kind === 'routine_patch' || kind === 'routine_delete') return { routine: rotina(plan.routine_id) };
   if (kind === 'mesocycle') return { meso: meso(plan.meso?.id), active: S.activeMeso ?? null };
   if (kind === 'mesocycle_action') return { meso: meso(plan.meso_id), active: S.activeMeso ?? null };
+  if (kind === 'athlete_profile') return { profile: S.coachProfile ?? null };
   if (kind === 'diet') return { diet: dieta(plan.plan?.id), active: ds.activePlanId ?? null };
   if (kind === 'diet_action') return { diet: dieta(plan.diet_id), active: ds.activePlanId ?? null };
   if (kind === 'history_fix') {
@@ -110,6 +112,36 @@ export function preservarOcultos(S, kind, plan, D) {
   return out;
 }
 
+const mesoDe = (S, id) => (S.mesos || []).find(m => m.id === (id ?? S.activeMeso));
+
+/** Exercícios que a proposta deixaria gravados, já mesclados com o que existe na rotina. */
+function prescricoes(S, kind, plan) {
+  const de = (rid, id) => (S.routines || []).find(r => r.id === rid)?.ex?.find(e => e.id === id) || {};
+  const junta = (rid, ex) => {
+    const antes = de(rid, ex.id), out = { ...antes, ...ex };
+    if (ex.setTargets === null) delete out.setTargets;
+    return { ex: out, where: `${rid}.${ex.id}` };
+  };
+  if (kind === 'week') return (plan.routines || []).flatMap(r => (r.ex || []).map(e => junta(r.id, e)));
+  if (kind === 'routine_patch') return Object.entries(plan.patch?.ex || {}).map(([id, e]) => junta(plan.routine_id, { ...e, id }));
+  return [];
+}
+
+/** Chave que ninguém lê não pode passar calada: `progression` no lugar de `prog`, por exemplo. */
+function desconhecidos(kind, plan) {
+  const sobra = (o, ok, where) => Object.keys(o || {}).filter(k => !ok.includes(k)).map(k => ({ code: 'UNKNOWN_FIELD', field: `${where}.${k}` }));
+  const exOk = [...CAMPOS_EX, 'bodyweight', 'note'];
+  if (kind === 'week') {
+    return (plan.routines || []).flatMap(r => [...sobra(r, [...CAMPOS_ROTINA, 'ex', 'dias'], r.id),
+      ...(r.ex || []).flatMap(e => sobra(e, exOk, `${r.id}.${e.id}`))]);
+  }
+  if (kind === 'routine_patch') {
+    return [...sobra(plan.patch, ['name', 'emoji', 'prog', 'ex', 'exRemoved'], 'patch'),
+      ...Object.entries(plan.patch?.ex || {}).flatMap(([id, e]) => sobra(e, exOk, `patch.ex.${id}`))];
+  }
+  return [];
+}
+
 /** Avisos de treino, recalculados sobre o estado atual. A tela confia nestes, não no arquivo. */
 export function avisos(S, kind, plan, D) {
   const lista = [];
@@ -129,7 +161,8 @@ export function avisos(S, kind, plan, D) {
     if ((S.mesos || []).some(m => m.id === plan.meso.id)) lista.push({ code: 'MESO_OVERWRITE', field: 'id' });
     const ativo = (S.mesos || []).find(m => m.id === S.activeMeso);
     const novas = Object.keys(plan.meso.rules ?? {}).map(semAcento);
-    for (const r of RESTRICOES) {
+    // Com perfil do aluno, a restrição mora lá e não depende do texto do mesociclo.
+    if (!S.coachProfile) for (const r of RESTRICOES) {
       const tinha = Object.keys(ativo?.rules ?? {}).some(k => semAcento(k).includes(r));
       if (tinha && !novas.some(k => k.includes(r))) lista.push({ code: 'RESTRICTION_DROPPED', field: r });
     }
@@ -138,11 +171,27 @@ export function avisos(S, kind, plan, D) {
     const ds = dietStore(S, D);
     if ((ds.plans || []).some(d => d.id === plan.plan.id)) lista.push({ code: 'DIET_OVERWRITE', field: 'id' });
   }
+  if (kind === 'mesocycle' && plan.meso && !plan.meso.method) {
+    lista.push({ code: mesoDe(S, plan.meso.id)?.method ? 'METHOD_DROPPED' : 'METHOD_MISSING', field: 'method' });
+  }
+  lista.push(...desconhecidos(kind, plan));
+  const metodo = mesoDe(S, kind === 'week' ? plan.meso_id : undefined)?.method;
+  for (const { ex, where } of prescricoes(S, kind, plan)) lista.push(...methodWarnings(S, metodo, ex, where));
   return lista;
 }
 
-/** Forma do plano por tipo. Devolve null ou {code, error, field}. */
+/** Forma do plano e limites do aluno. Devolve null ou {code, error, field}. */
 export function validarPlano(S, kind, plan, catalog, D) {
+  const ruim = validarForma(S, kind, plan, catalog, D);
+  if (ruim) return ruim;
+  for (const { ex, where } of prescricoes(S, kind, plan)) {
+    const [c] = constraintErrors(S.coachProfile, { ...ex, unit: ex.unit || S.unit || 'kg' }, where);
+    if (c) return { ...c, error: `${c.label}: ${c.message}` };
+  }
+  return null;
+}
+
+function validarForma(S, kind, plan, catalog, D) {
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return { code: 'BAD_PLAN', error: 'plan must be an object' };
   if (Object.hasOwn(plan, 'autorizar')) return { code: 'BAD_PLAN', error: 'autorizar is decided on approval', field: 'autorizar' };
   const custom = new Set((S.customEx || []).map(c => c.id));
@@ -183,6 +232,7 @@ export function validarPlano(S, kind, plan, catalog, D) {
     if (!['activate', 'delete'].includes(plan.action)) return { code: 'BAD_ACTION', error: 'action must be activate or delete', field: 'action' };
     return temDiet(plan.diet_id) ? null : { code: 'DIET_NOT_FOUND', error: 'diet plan not found', field: 'diet_id' };
   }
+  if (kind === 'athlete_profile') return plan.profile ? validateProfile(plan.profile) : { code: 'BAD_PROFILE', error: 'profile required', field: 'profile' };
   if (kind === 'history_fix') return validarOps(S, plan.ops);
   return { code: 'BAD_KIND', error: 'unknown kind', field: 'kind' };
 }
@@ -245,7 +295,7 @@ export function contarAuto(dir, agora = Date.now()) {
 
 const acaoDe = (kind, plan) => ({
   week: 'publish-micro', routine_patch: 'patch-routine', routine_delete: 'delete-routine', mesocycle: 'put-meso',
-  mesocycle_action: plan.action === 'delete' ? 'delete-meso' : 'activate-meso', history_fix: 'history-fix',
+  mesocycle_action: plan.action === 'delete' ? 'delete-meso' : 'activate-meso', history_fix: 'history-fix', athlete_profile: 'put-athlete-profile',
   diet: 'put-diet', diet_action: plan.action === 'delete' ? 'delete-diet' : 'activate-diet'
 })[kind];
 
@@ -270,6 +320,7 @@ function aplicar(S, kind, plan, catalog, agora) {
   if (kind === 'diet_action') {
     return plan.action === 'delete' ? applyDeleteDiet(S, plan.diet_id) : applyActivateDiet(S, plan.diet_id, 'assistant', agora);
   }
+  if (kind === 'athlete_profile') { S.coachProfile = { ...clone(plan.profile), updatedAt: agora }; return { _meta: {} }; }
   if (kind === 'history_fix') return applyHistoryFix(S, plan.ops);
   throw new Error(`bad kind: ${kind}`);
 }

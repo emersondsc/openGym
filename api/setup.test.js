@@ -179,4 +179,32 @@ describe('pré-início: marcador setupPending', () => {
     assert.equal(data.users.find(u => u.id === fresh.id).setupPending, true);
     assert.equal(data.users.find(u => u.id === old.id).setupPending, false);
   });
+
+  test('PUT /api/data preserva coachProfile do servidor e rejeita injeção pelo cliente', async () => {
+    const putWith = async (cookie, state) => {
+      const r = await fetch(base + '/api/data', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ state: { workouts: [], routines: [], _ts: Date.now() + 1000, ...state } })
+      });
+      return r.status;
+    };
+    const diskState = id => JSON.parse(fs.readFileSync(path.join(TMP, `state-${id}.json`), 'utf8'));
+
+    // Sem coachProfile no servidor: tentar enviar pelo cliente não grava
+    assert.equal(await putWith(old.cookie, { coachProfile: { v: 1, constraints: [], equipment: [] } }), 200);
+    assert.equal('coachProfile' in diskState(old.id), false);
+
+    // Com coachProfile no servidor: alterar ou omitir mantém o valor do servidor
+    const srvProfile = { v: 1, constraints: [{ id: 'lim-1', type: 'max_weight', label: 'Teto', exercise_ids: ['0739'], weight: 150, unit: 'kg', since: '2027-01-01' }], equipment: [] };
+    const st = diskState(old.id);
+    st.coachProfile = srvProfile;
+    fs.writeFileSync(path.join(TMP, `state-${old.id}.json`), JSON.stringify(st));
+
+    assert.equal(await putWith(old.cookie, {}), 200);
+    assert.deepEqual(diskState(old.id).coachProfile, srvProfile);
+
+    assert.equal(await putWith(old.cookie, { coachProfile: { v: 1, constraints: [], equipment: [] } }), 200);
+    assert.deepEqual(diskState(old.id).coachProfile, srvProfile);
+  });
 });
